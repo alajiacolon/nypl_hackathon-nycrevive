@@ -197,7 +197,15 @@ export default function App() {
 
       {/* Header */}
       <Header
-        onLoadPresetClick={() => setShowPresetsBar((prev) => !prev)}
+        onLoadPresetClick={() => {
+          if (currentStep !== 1) {
+            setCurrentStep(1);
+            setShowPresetsBar(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            setShowPresetsBar((prev) => !prev);
+          }
+        }}
         onLogoClick={() => handleStepNavigation(1)}
       />
 
@@ -211,8 +219,8 @@ export default function App() {
           canNavigateToStep3={Boolean(generatedResume)}
         />
 
-        {/* Optional Presets Bar (Shown on Step 1 & 2) */}
-        {showPresetsBar && currentStep !== 3 && (
+        {/* Instant Demo Presets Bar (Only visible on Step 1: Enter Experience) */}
+        {showPresetsBar && currentStep === 1 && (
           <PresetBar
             onSelectPreset={handleSelectPreset}
             activePresetId={activePresetId}
