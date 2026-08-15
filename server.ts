@@ -66,23 +66,30 @@ function isTransientError(err: any): boolean {
   if (!err) return false;
   const errorObj = err?.error || err;
   const statusStr = String(err?.status ?? errorObj?.status ?? '').toLowerCase();
-  const msgStr = String(err?.message ?? errorObj?.message ?? '').toLowerCase();
+  const rawStr = typeof err === 'string' ? err : JSON.stringify(err);
+  const msgStr = String(err?.message ?? errorObj?.message ?? rawStr).toLowerCase();
   const code = Number(err?.code || err?.statusCode || errorObj?.code || errorObj?.statusCode || 0);
 
   return (
     code === 503 ||
     code === 429 ||
     code === 500 ||
+    code === 504 ||
     statusStr.includes('unavailable') ||
     statusStr.includes('resource_exhausted') ||
     statusStr.includes('503') ||
     statusStr.includes('429') ||
+    msgStr.includes('503') ||
+    msgStr.includes('429') ||
     msgStr.includes('high demand') ||
     msgStr.includes('unavailable') ||
     msgStr.includes('rate limit') ||
     msgStr.includes('overloaded') ||
     msgStr.includes('try again later') ||
-    msgStr.includes('quota')
+    msgStr.includes('quota') ||
+    msgStr.includes('capacity') ||
+    msgStr.includes('econnreset') ||
+    msgStr.includes('etimedout')
   );
 }
 
@@ -287,7 +294,7 @@ ${education || 'Not provided'}
 Please analyze this background, reframe the transferable strengths for the "${roleProfile.title}" role, and return a comprehensive tailored ATS resume adhering strictly to the JSON schema. Remember: NEVER fabricate tools, companies, or credentials.`;
 
     // Multi-model fallback sequence for maximum reliability against temporary high demand
-    const modelsToTry = ['gemini-3.7-flash', 'gemini-2.5-flash'];
+    const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
     let lastError: any = null;
     let parsedData: any = null;
 
@@ -466,6 +473,7 @@ Please analyze this background, reframe the transferable strengths for the "${ro
     return res.json({
       success: true,
       data: parsedData,
+      ...parsedData,
     });
   } catch (error: any) {
     console.error('Error generating tailored resume:', error);

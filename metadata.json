@@ -1,6 +1,6 @@
 {
   "name": "NYC Revive",
-  "description": "Turn the experience you have into the career you want with AI-powered transferable skills analysis and ATS-optimized resume tailoring.",
+  "description": "Turn the experience you have into the career you want with AI-powered transferable skills analysis, ATS-optimized resume tailoring, and free NYC upskilling program directories.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

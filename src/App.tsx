@@ -7,11 +7,13 @@ import { Step1Experience } from './components/Step1Experience';
 import { Step2Role } from './components/Step2Role';
 import { ResumePreview } from './components/ResumePreview';
 import { LoadingOverlay } from './components/LoadingOverlay';
+import { UpskillingPage } from './components/UpskillingPage';
 import { UserInputData, TailoredResumeResult, SamplePreset } from './types';
 import { SAMPLE_PRESETS } from './data/presets';
-import { Sparkles, HelpCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Sparkles, HelpCircle, CheckCircle2, ShieldCheck, Rocket } from 'lucide-react';
 
 export default function App() {
+  const [activePage, setActivePage] = useState<'resume' | 'upskilling'>('resume');
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [activePresetId, setActivePresetId] = useState<string | undefined>(undefined);
   const [showPresetsBar, setShowPresetsBar] = useState<boolean>(true);
@@ -70,78 +72,119 @@ export default function App() {
     if (errorMessage) setErrorMessage(null);
   };
 
+  // Step Indicator navigation click handler
+  const handleStepNavigation = (targetStepNumber: number) => {
+    if (targetStepNumber === currentStep) return;
+
+    if (targetStepNumber === 1) {
+      setCurrentStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (targetStepNumber === 2) {
+      if (!formData.workExperience || formData.workExperience.trim().length < 15) {
+        setErrorMessage('Please enter your work experience in Step 1 first.');
+        return;
+      }
+      setErrorMessage(null);
+      setCurrentStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (targetStepNumber === 3) {
+      if (!generatedResume) {
+        if (!formData.targetRole) {
+          setErrorMessage('Please choose your target role and generate your resume first.');
+        } else {
+          setErrorMessage('Please click "Tailor My Resume" in Step 2 to generate your resume.');
+        }
+        return;
+      }
+      setErrorMessage(null);
+      setCurrentStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+  };
+
   const handleGenerateResume = async () => {
     if (!formData.workExperience || formData.workExperience.trim().length < 15) {
-      setErrorMessage('Please provide your work experience.');
+      setErrorMessage('Please provide at least a brief work experience description.');
       setCurrentStep(1);
       return;
     }
 
     if (!formData.targetRole) {
-      setErrorMessage('Please select your target job role.');
+      setErrorMessage('Please choose your target role from the list.');
       return;
     }
 
-    setErrorMessage(null);
     setIsGenerating(true);
+    setErrorMessage(null);
 
     try {
       const response = await fetch('/api/tailor-resume', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formData.name,
-          contactInfo: formData.contactInfo,
-          workExperience: formData.workExperience,
-          skills: formData.skills,
-          education: formData.education,
-          targetRole: formData.targetRole,
-        }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
       });
 
-      const json = await response.json();
-
-      if (!response.ok || !json.success) {
-        throw new Error(json.error || 'Failed to generate tailored resume. Please check your inputs.');
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || `Server responded with status ${response.status}`);
       }
 
-      setGeneratedResume(json.data);
+      const json = await response.json();
+      const result: TailoredResumeResult = json.data || json;
+      setGeneratedResume(result);
       setCurrentStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      // Trigger light confetti celebration on successful generation
+      // Trigger celebratory confetti
       try {
         confetti({
-          particleCount: 50,
-          spread: 60,
+          particleCount: 80,
+          spread: 70,
           origin: { y: 0.6 },
-          colors: ['#ea580c', '#f97316', '#0f172a', '#fb923c'],
+          colors: ['#C75A14', '#D97706', '#F59E0B', '#10B981'],
         });
-      } catch {
-        // silent fail if canvas not available
+      } catch (e) {
+        // Confetti is optional
       }
     } catch (err: any) {
-      console.error('Generation error:', err);
-      setErrorMessage(err.message || 'An unexpected error occurred while communicating with Gemini.');
+      console.error('Resume generation failed:', err);
+      setErrorMessage(
+        err.message || 'Failed to tailor resume. Please review your input and try again.'
+      );
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleStartOver = () => {
-    setFormData({
-      name: '',
-      contactInfo: '',
-      workExperience: '',
-      skills: '',
-      education: '',
-      targetRole: '',
-    });
-    setGeneratedResume(null);
-    setActivePresetId(undefined);
-    setErrorMessage(null);
-    setCurrentStep(1);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (
+      window.confirm(
+        'Start over with a fresh resume? All current inputs and generated content will be reset.'
+      )
+    ) {
+      setFormData({
+        name: '',
+        contactInfo: '',
+        workExperience: '',
+        skills: '',
+        education: '',
+        targetRole: '',
+      });
+      setGeneratedResume(null);
+      setActivePresetId(undefined);
+      setErrorMessage(null);
+      setCurrentStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleEditExperience = () => {
@@ -149,56 +192,33 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleStepNavigation = (targetStep: number) => {
-    if (targetStep === 1) {
-      setCurrentStep(1);
-      setErrorMessage(null);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (targetStep === 2) {
-      if (!formData.workExperience || formData.workExperience.trim().length < 15) {
-        setErrorMessage('Please enter your work history or load a sample pivot before choosing a target role.');
-        setCurrentStep(1);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      setErrorMessage(null);
-      setCurrentStep(2);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (targetStep === 3) {
-      if (!generatedResume) {
-        if (!formData.targetRole) {
-          setErrorMessage('Please select a target job role in Step 2 to tailor your resume.');
-          setCurrentStep(2);
-        } else {
-          setErrorMessage('Click "Tailor My Resume" in Step 2 to generate your ATS resume.');
-          setCurrentStep(2);
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      setErrorMessage(null);
-      setCurrentStep(3);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-[#FDF4F0] text-slate-900 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
-      {/* Toast Notification */}
+    <div className="min-h-screen flex flex-col bg-[#C75A14] text-stone-900 selection:bg-[#FFF2E8] selection:text-[#C75A14] font-sans antialiased overflow-x-hidden">
+      {/* Loading Overlay with Progress during AI Tailoring */}
+      {isGenerating && <LoadingOverlay targetRole={formData.targetRole} />}
+
+      {/* Floating Notification Toast */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-orange-500/40 text-xs sm:text-sm font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 bg-stone-900 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-2xl flex items-center gap-2 border border-stone-700 animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <CheckCircle2 className="w-4 h-4 text-amber-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Loading Overlay */}
-      {isGenerating && <LoadingOverlay targetRole={formData.targetRole} />}
-
-      {/* Header */}
+      {/* Navigation Header */}
       <Header
+        activePage={activePage}
+        onNavigate={(page) => {
+          setActivePage(page);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onLoadPresetClick={() => {
-          if (currentStep !== 1) {
+          if (activePage !== 'resume') {
+            setActivePage('resume');
+            setCurrentStep(1);
+            setShowPresetsBar(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (currentStep !== 1) {
             setCurrentStep(1);
             setShowPresetsBar(true);
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -206,111 +226,137 @@ export default function App() {
             setShowPresetsBar((prev) => !prev);
           }
         }}
-        onLogoClick={() => handleStepNavigation(1)}
+        onLogoClick={() => {
+          setActivePage('resume');
+          handleStepNavigation(1);
+        }}
       />
 
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
-        {/* Step Indicator */}
-        <StepIndicator
-          currentStep={currentStep}
-          onStepClick={handleStepNavigation}
-          canNavigateToStep2={formData.workExperience.trim().length >= 15}
-          canNavigateToStep3={Boolean(generatedResume)}
-        />
-
-        {/* Instant Demo Presets Bar (Only visible on Step 1: Enter Experience) */}
-        {showPresetsBar && currentStep === 1 && (
-          <PresetBar
-            onSelectPreset={handleSelectPreset}
-            activePresetId={activePresetId}
+        {activePage === 'upskilling' ? (
+          <UpskillingPage
+            onGoToResumeTailor={() => {
+              setActivePage('resume');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
-        )}
+        ) : (
+          <>
+            {/* Step Indicator */}
+            <StepIndicator
+              currentStep={currentStep}
+              onStepClick={handleStepNavigation}
+              canNavigateToStep2={formData.workExperience.trim().length >= 15}
+              canNavigateToStep3={Boolean(generatedResume)}
+            />
 
-        {/* Global Error Banner if any */}
-        {errorMessage && (
-          <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
-              <div className="space-y-0.5">
-                <strong className="font-bold">Attention Needed:</strong>
-                <p className="text-red-700">{errorMessage}</p>
+            {/* Instant Demo Presets Bar (Only visible on Step 1: Enter Experience) */}
+            {showPresetsBar && currentStep === 1 && (
+              <PresetBar
+                onSelectPreset={handleSelectPreset}
+                activePresetId={activePresetId}
+              />
+            )}
+
+            {/* Global Error Banner if any */}
+            {errorMessage && (
+              <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+                <div className="flex items-start gap-3">
+                  <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
+                  <div className="space-y-0.5">
+                    <strong className="font-bold">Attention Needed:</strong>
+                    <p className="text-red-700">{errorMessage}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  {currentStep === 2 && (
+                    <button
+                      type="button"
+                      onClick={handleGenerateResume}
+                      className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white rounded-lg font-bold text-xs transition cursor-pointer"
+                    >
+                      Retry Generation
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage(null)}
+                    className="px-2.5 py-1.5 bg-white border border-red-200 hover:bg-red-100/50 text-red-700 rounded-lg text-xs font-semibold transition cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              {currentStep === 2 && (
-                <button
-                  type="button"
-                  onClick={handleGenerateResume}
-                  className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white rounded-lg font-bold text-xs transition cursor-pointer"
-                >
-                  Retry Generation
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorMessage(null)}
-                className="px-2.5 py-1.5 bg-white border border-red-200 hover:bg-red-100/50 text-red-700 rounded-lg text-xs font-semibold transition cursor-pointer"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
+            )}
 
-        {/* STEP 1: Enter Experience */}
-        {currentStep === 1 && (
-          <Step1Experience
-            data={formData}
-            onChange={handleInputChange}
-            onNext={handleStep1Next}
-            errorMessage={errorMessage}
-          />
-        )}
+            {/* STEP 1: Enter Experience */}
+            {currentStep === 1 && (
+              <Step1Experience
+                data={formData}
+                onChange={handleInputChange}
+                onNext={handleStep1Next}
+                errorMessage={errorMessage}
+              />
+            )}
 
-        {/* STEP 2: Choose Target Role */}
-        {currentStep === 2 && (
-          <Step2Role
-            selectedRole={formData.targetRole}
-            onSelectRole={handleStep2SelectRole}
-            onBack={() => setCurrentStep(1)}
-            onGenerate={handleGenerateResume}
-            isGenerating={isGenerating}
-            errorMessage={errorMessage}
-          />
-        )}
+            {/* STEP 2: Choose Target Role */}
+            {currentStep === 2 && (
+              <Step2Role
+                selectedRole={formData.targetRole}
+                onSelectRole={handleStep2SelectRole}
+                onBack={() => setCurrentStep(1)}
+                onGenerate={handleGenerateResume}
+                isGenerating={isGenerating}
+                errorMessage={errorMessage}
+              />
+            )}
 
-        {/* STEP 3: Tailored Resume & Transferable Skills */}
-        {currentStep === 3 && generatedResume && (
-          <ResumePreview
-            resume={generatedResume}
-            onStartOver={handleStartOver}
-            onEditExperience={handleEditExperience}
-          />
+            {/* STEP 3: Tailored Resume & Transferable Skills */}
+            {currentStep === 3 && generatedResume && (
+              <ResumePreview
+                resume={generatedResume}
+                onStartOver={handleStartOver}
+                onEditExperience={handleEditExperience}
+                onGoToUpskilling={() => {
+                  setActivePage('upskilling');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+          </>
         )}
       </main>
 
       {/* Footer */}
-      <footer className="no-print border-t border-orange-100 bg-white py-6 mt-12 text-center text-xs text-slate-500">
-        <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-orange-600 rounded-md flex items-center justify-center text-white font-bold text-xs">
-              R
+      <footer className="no-print border-t border-[#C75A14]/20 bg-[#FFFDF9] py-8 mt-12 text-xs text-stone-600 shadow-md">
+        <div className="max-w-5xl mx-auto px-4 space-y-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 bg-[#C75A14] rounded-md flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                <Rocket className="w-3.5 h-3.5 -rotate-45" />
+              </div>
+              <span className="font-bold text-stone-900 font-sans">
+                NYC<span className="text-[#C75A14]">REVIVE</span>
+              </span>
+              <span>•</span>
+              <span>Transferable Career Transition Platform</span>
             </div>
-            <span className="font-bold text-slate-900 font-sans">
-              NYC<span className="text-orange-600">REVIVE</span>
-            </span>
-            <span>•</span>
-            <span>Transferable Career Transition Platform</span>
+
+            <div className="flex items-center gap-3 text-stone-500">
+              <span className="flex items-center gap-1 text-[#C75A14] font-medium">
+                <Sparkles className="w-3.5 h-3.5 text-[#C75A14]" />
+                Powered by AI
+              </span>
+              <span>•</span>
+              <span>ATS Compatible Formats</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4 text-slate-400">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              Anti-Hallucination Verified
-            </span>
-            <span>•</span>
-            <span>ATS Friendly Format</span>
+          <div className="pt-3 border-t border-stone-200 text-stone-500 text-[11px] leading-relaxed text-center sm:text-left">
+            <p>
+              <strong>AI Disclaimer:</strong> NYC Revive is powered by generative artificial intelligence. While designed to help translate your transferable skills and draft resumes, AI models can make mistakes, hallucinate details, or produce inaccurate suggestions. Always review and verify all generated content before submitting job applications.
+            </p>
           </div>
         </div>
       </footer>
