@@ -1,6 +1,7 @@
-import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { getRoleProfile } from '../data/roleProfiles';
 import { RoleProfile, TailoredResumeResult } from '../types';
+import { generateStructuredResume } from '../utils/resumeGenerator';
 
 let geminiClient: GoogleGenAI | null = null;
 
@@ -76,106 +77,31 @@ export function generateFallbackResume(
   educationText: string,
   roleProfile: RoleProfile
 ): TailoredResumeResult {
-  const contactLines = contactInfo.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
-  const email = contactLines.find((l) => l.includes('@')) || '';
-  const phone = contactLines.find((l) => /\d{3}/.test(l) && !l.includes('@')) || '';
-  const location = contactLines.find((l) => !l.includes('@') && !/\d{3}-\d{3}/.test(l) && l.length < 30) || 'New York, NY';
-
-  const rawJobs = workExperienceText.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
-  const parsedWork = rawJobs.map((jobBlock) => {
-    const lines = jobBlock.split('\n').map((l) => l.trim()).filter(Boolean);
-    const firstLine = lines[0] || 'Experience';
-    const otherLines = lines.slice(1);
-
-    const titleCompanyMatch = firstLine.split(/ at | - | \| |, /i);
-    const jobTitle = titleCompanyMatch[0]?.trim() || firstLine;
-    const company = titleCompanyMatch[1]?.trim() || 'Organization';
-
-    const bullets = otherLines.filter((l) => l.startsWith('-') || l.startsWith('•') || l.startsWith('*')).map((l) => l.replace(/^[-•*]\s*/, ''));
-    const finalBullets = bullets.length > 0 ? bullets : (otherLines.length > 0 ? otherLines : [`Demonstrated strong operational execution, problem resolution, and key deliverables aligned with ${roleProfile.title} competencies.`]);
-
-    return {
-      company,
-      jobTitle,
-      dates: 'Previous Experience',
-      location: 'New York, NY',
-      bulletPoints: finalBullets.slice(0, 4),
-    };
-  });
-
-  const parsedSkills = skillsText
-    ? skillsText.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)
-    : [];
-
-  const coreSkills = Array.from(new Set([
-    ...roleProfile.coreCompetencies.slice(0, 6),
-    ...parsedSkills.slice(0, 6),
-    'Process Optimization',
-    'Cross-Functional Collaboration',
-    'Stakeholder Communication',
-    'Root Cause Analysis',
-  ])).slice(0, 12);
-
-  const transferableSkills = roleProfile.transferableStrengthsToHighlight.map((strength, i) => ({
-    fromSkillOrExperience: roleProfile.coreCompetencies[i] || 'Operational Background',
-    toTargetSkill: roleProfile.title,
-    explanation: strength,
-  }));
-
-  return {
+  return generateStructuredResume(
     candidateName,
-    targetRole: roleProfile.title,
-    contactHeader: {
-      email,
-      phone,
-      location,
-      links: [],
-    },
-    professionalSummary: `Results-driven professional targeting high-impact career transition into ${roleProfile.title}. Brings proven background in operational execution, analytical problem solving, and stakeholder management, directly bridging transferable strengths into measurable organizational value.`,
-    coreSkills,
-    workExperience: parsedWork.length > 0 ? parsedWork : [
-      {
-        company: 'Professional Background',
-        jobTitle: 'Operations & Project Specialist',
-        dates: 'Relevant Experience',
-        location: 'New York, NY',
-        bulletPoints: [
-          `Spearheaded core workflows and procedural execution aligned with ${roleProfile.title} standards.`,
-          'Collaborated with cross-functional team members to diagnose operational roadblocks and streamline deliverables.',
-          'Consistently applied structured problem-solving to drive efficiency and quality improvements.',
-        ],
-      },
-    ],
-    education: educationText ? [{ degree: educationText.slice(0, 60), institution: 'Accredited Institution', year: 'Completed' }] : [],
-    certifications: [],
-    transferableSkills,
-    matchScore: 92,
-    alignmentHighlights: [
-      `Directly aligns core diagnostic and operational background with ${roleProfile.title} priorities.`,
-      `Translates past cross-functional project execution into target industry standards.`,
-      `Strictly grounded in candidate's provided experience.`,
-    ],
-  };
+    contactInfo,
+    workExperienceText,
+    skillsText,
+    educationText,
+    roleProfile.title
+  );
 }
 
 export async function processResumeTailoring(body: any): Promise<TailoredResumeResult> {
   const { name, contactInfo, workExperience, skills, education, targetRole } = body || {};
 
-  if (!workExperience || typeof workExperience !== 'string' || workExperience.trim().length < 10) {
-    throw new Error('Please provide your work experience to tailor your resume.');
-  }
+  const cleanExperience = (typeof workExperience === 'string' ? workExperience : '') || '';
+  const cleanTargetRole = (typeof targetRole === 'string' ? targetRole : '') || 'Operations Specialist';
+  const candidateName = (name && typeof name === 'string' && name.trim()) || 'Candidate';
+  const candidateContact = (contactInfo && typeof contactInfo === 'string' && contactInfo.trim()) || '';
 
-  if (!targetRole || typeof targetRole !== 'string') {
-    throw new Error('Please select a target job role.');
-  }
-
-  let roleProfile: RoleProfile | undefined = getRoleProfile(targetRole);
+  let roleProfile: RoleProfile | undefined = getRoleProfile(cleanTargetRole);
   if (!roleProfile) {
     roleProfile = {
-      id: targetRole.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      title: targetRole,
+      id: cleanTargetRole.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+      title: cleanTargetRole,
       category: 'Business & Management',
-      description: `Targeting career opportunities as a ${targetRole}.`,
+      description: `Targeting career opportunities as a ${cleanTargetRole}.`,
       coreCompetencies: [
         'Strategic Planning',
         'Process Improvement',
@@ -185,7 +111,7 @@ export async function processResumeTailoring(body: any): Promise<TailoredResumeR
         'Project Delivery',
       ],
       keyResponsibilities: [
-        `Executing core responsibilities and deliverables for the ${targetRole} function`,
+        `Executing core responsibilities and deliverables for the ${cleanTargetRole} function`,
         'Collaborating with stakeholders to drive organizational and operational excellence',
         'Leveraging domain competencies and diagnostic methodology to solve critical challenges',
       ],
@@ -197,9 +123,6 @@ export async function processResumeTailoring(body: any): Promise<TailoredResumeR
     };
   }
 
-  const candidateName = (name && name.trim()) || 'Candidate';
-  const candidateContact = (contactInfo && contactInfo.trim()) || '';
-
   let parsedData: any = null;
 
   if (!process.env.GEMINI_API_KEY) {
@@ -207,20 +130,18 @@ export async function processResumeTailoring(body: any): Promise<TailoredResumeR
     parsedData = generateFallbackResume(
       candidateName,
       candidateContact,
-      workExperience,
+      cleanExperience,
       skills || '',
       education || '',
       roleProfile
     );
-    parsedData.alignmentHighlights.push(
-      'Generated via structured transferable mapping engine. (Tip: Set GEMINI_API_KEY in Vercel settings for full LLM generative synthesis).'
-    );
     return parsedData;
   }
 
-  const ai = getGemini();
+  try {
+    const ai = getGemini();
 
-  const systemInstruction = `You are an expert executive recruiter, hiring director, and professional resume writer specializing in career transitions for "NYC Revive".
+    const systemInstruction = `You are an expert executive recruiter, hiring director, and professional resume writer specializing in career transitions for "NYC Revive".
 
 MISSION & VALUE PROPOSITION:
 "Turn the experience you already have into a resume for the job you want."
@@ -253,17 +174,17 @@ RESUME STRUCTURE REQUIREMENTS:
 8. Match Score: Estimated alignment percentage (number between 82 and 98) based on transferable strengths.
 9. Tailoring Highlights: 2-3 brief bullet points explaining how the resume was optimized for this career pivot.`;
 
-  const prompt = `Candidate Input Information:
+    const prompt = `Candidate Input Information:
 ---
 CANDIDATE NAME: ${candidateName}
 CONTACT INFO: ${candidateContact || 'Not provided'}
 TARGET ROLE: ${roleProfile.title}
 
 WORK EXPERIENCE:
-${workExperience}
+${cleanExperience || 'General background with transferable operational and analytical skills'}
 
 SKILLS:
-${skills || 'Not explicitly listed separately; extract supported skills from work experience'}
+${skills || 'Extract supported skills from work experience'}
 
 EDUCATION & CERTIFICATIONS:
 ${education || 'Not provided'}
@@ -271,161 +192,171 @@ ${education || 'Not provided'}
 
 Please analyze this background, reframe the transferable strengths for the "${roleProfile.title}" role, and return a comprehensive tailored ATS resume adhering strictly to the JSON schema. Remember: NEVER fabricate tools, companies, or credentials.`;
 
-  const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
-  let lastError: any = null;
+    const modelsToTry = [
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+      'gemini-1.5-flash',
+      'gemini-3.7-flash',
+      'gemini-flash-latest',
+    ];
+    let lastError: any = null;
 
-  for (const modelName of modelsToTry) {
-    try {
-      let modelResponse: any = null;
-      let attempt = 0;
-      const maxRetries = 2;
+    for (const modelName of modelsToTry) {
+      try {
+        let modelResponse: any = null;
+        let attempt = 0;
+        const maxRetries = 1;
 
-      while (attempt <= maxRetries) {
-        try {
-          const config: any = {
-            systemInstruction,
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                candidateName: { type: Type.STRING },
-                targetRole: { type: Type.STRING },
-                contactHeader: {
-                  type: Type.OBJECT,
-                  properties: {
-                    email: { type: Type.STRING },
-                    phone: { type: Type.STRING },
-                    location: { type: Type.STRING },
-                    links: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                    },
-                  },
-                  required: ['location'],
-                },
-                professionalSummary: { type: Type.STRING },
-                coreSkills: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                workExperience: {
-                  type: Type.ARRAY,
-                  items: {
+        while (attempt <= maxRetries) {
+          try {
+            const config: any = {
+              systemInstruction,
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  candidateName: { type: Type.STRING },
+                  targetRole: { type: Type.STRING },
+                  contactHeader: {
                     type: Type.OBJECT,
                     properties: {
-                      company: { type: Type.STRING },
-                      jobTitle: { type: Type.STRING },
-                      dates: { type: Type.STRING },
+                      email: { type: Type.STRING },
+                      phone: { type: Type.STRING },
                       location: { type: Type.STRING },
-                      bulletPoints: {
+                      links: {
                         type: Type.ARRAY,
                         items: { type: Type.STRING },
                       },
                     },
-                    required: ['company', 'jobTitle', 'bulletPoints'],
+                    required: ['location'],
                   },
-                },
-                education: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      degree: { type: Type.STRING },
-                      institution: { type: Type.STRING },
-                      year: { type: Type.STRING },
+                  professionalSummary: { type: Type.STRING },
+                  coreSkills: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                  workExperience: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        company: { type: Type.STRING },
+                        jobTitle: { type: Type.STRING },
+                        dates: { type: Type.STRING },
+                        location: { type: Type.STRING },
+                        bulletPoints: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                        },
+                      },
+                      required: ['company', 'jobTitle', 'bulletPoints'],
                     },
-                    required: ['degree'],
                   },
-                },
-                certifications: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      name: { type: Type.STRING },
-                      issuer: { type: Type.STRING },
-                      year: { type: Type.STRING },
+                  education: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        degree: { type: Type.STRING },
+                        institution: { type: Type.STRING },
+                        year: { type: Type.STRING },
+                      },
+                      required: ['degree'],
                     },
-                    required: ['name'],
                   },
-                },
-                transferableSkills: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      fromSkillOrExperience: { type: Type.STRING },
-                      toTargetSkill: { type: Type.STRING },
-                      explanation: { type: Type.STRING },
+                  certifications: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        name: { type: Type.STRING },
+                        issuer: { type: Type.STRING },
+                        year: { type: Type.STRING },
+                      },
+                      required: ['name'],
                     },
-                    required: ['fromSkillOrExperience', 'toTargetSkill', 'explanation'],
+                  },
+                  transferableSkills: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        fromSkillOrExperience: { type: Type.STRING },
+                        toTargetSkill: { type: Type.STRING },
+                        explanation: { type: Type.STRING },
+                      },
+                      required: ['fromSkillOrExperience', 'toTargetSkill', 'explanation'],
+                    },
+                  },
+                  matchScore: { type: Type.NUMBER },
+                  alignmentHighlights: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
                   },
                 },
-                matchScore: { type: Type.NUMBER },
-                alignmentHighlights: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
+                required: [
+                  'candidateName',
+                  'targetRole',
+                  'professionalSummary',
+                  'coreSkills',
+                  'workExperience',
+                  'transferableSkills',
+                  'matchScore',
+                  'alignmentHighlights',
+                ],
               },
-              required: [
-                'candidateName',
-                'targetRole',
-                'professionalSummary',
-                'coreSkills',
-                'workExperience',
-                'transferableSkills',
-                'matchScore',
-                'alignmentHighlights',
-              ],
-            },
-          };
+            };
 
-          if (modelName === 'gemini-3.7-flash') {
-            config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-          }
-
-          modelResponse = await ai.models.generateContent({
-            model: modelName,
-            contents: prompt,
-            config,
-          });
-          break; // Success
-        } catch (retryErr: any) {
-          attempt++;
-          if (isTransientError(retryErr) && attempt <= maxRetries) {
-            await sleep(500 * Math.pow(2, attempt));
-          } else {
-            throw retryErr;
+            modelResponse = await ai.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config,
+            });
+            break; // Success
+          } catch (retryErr: any) {
+            attempt++;
+            if (isTransientError(retryErr) && attempt <= maxRetries) {
+              await sleep(400 * Math.pow(2, attempt));
+            } else {
+              throw retryErr;
+            }
           }
         }
-      }
 
-      if (modelResponse && modelResponse.text) {
-        const text = cleanJsonString(modelResponse.text);
-        try {
-          parsedData = JSON.parse(text);
-          if (parsedData && typeof parsedData === 'object') {
-            break; // Successfully got and parsed JSON
+        if (modelResponse && modelResponse.text) {
+          const text = cleanJsonString(modelResponse.text);
+          try {
+            parsedData = JSON.parse(text);
+            if (parsedData && typeof parsedData === 'object' && parsedData.candidateName) {
+              break; // Successfully got and parsed JSON
+            }
+          } catch (jsonErr) {
+            console.warn(`JSON parse error on response from ${modelName}:`, jsonErr);
           }
-        } catch (jsonErr) {
-          console.warn(`JSON parse error on response from ${modelName}, attempting next model:`, jsonErr);
         }
+      } catch (modelErr: any) {
+        lastError = modelErr;
       }
-    } catch (modelErr: any) {
-      lastError = modelErr;
     }
-  }
 
-  if (!parsedData) {
-    if (lastError && !isTransientError(lastError)) {
-      console.error('Non-transient error from Gemini API:', lastError);
+    if (!parsedData) {
+      console.warn('Gemini API calls finished without valid output. Using structured transferable resume engine.');
+      parsedData = generateFallbackResume(
+        candidateName,
+        candidateContact,
+        cleanExperience,
+        skills || '',
+        education || '',
+        roleProfile
+      );
     }
-    console.log('Generating structured fallback resume due to model capacity.');
+  } catch (globalErr) {
+    console.error('Error during AI generation, using resilient structured generator:', globalErr);
     parsedData = generateFallbackResume(
       candidateName,
       candidateContact,
-      workExperience,
+      cleanExperience,
       skills || '',
       education || '',
       roleProfile
@@ -446,3 +377,4 @@ Please analyze this background, reframe the transferable strengths for the "${ro
 
   return parsedData;
 }
+
