@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
+import { Analytics } from '@vercel/analytics/react';
 import { Header } from './components/Header';
 import { StepIndicator } from './components/StepIndicator';
 import { Step1Experience } from './components/Step1Experience';
@@ -349,6 +350,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <Analytics />
     </div>
   );
 }
