@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { getRoleProfile } from '../data/roleProfiles';
 import { RoleProfile, TailoredResumeResult } from '../types';
 
@@ -276,122 +276,125 @@ Please analyze this background, reframe the transferable strengths for the "${ro
 
   for (const modelName of modelsToTry) {
     try {
-      console.log(`Attempting tailored resume generation with model: ${modelName}`);
-
       let modelResponse: any = null;
       let attempt = 0;
       const maxRetries = 2;
 
       while (attempt <= maxRetries) {
         try {
-          modelResponse = await ai.models.generateContent({
-            model: modelName,
-            contents: prompt,
-            config: {
-              systemInstruction,
-              temperature: 0.2,
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  candidateName: { type: Type.STRING },
-                  targetRole: { type: Type.STRING },
-                  contactHeader: {
+          const config: any = {
+            systemInstruction,
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                candidateName: { type: Type.STRING },
+                targetRole: { type: Type.STRING },
+                contactHeader: {
+                  type: Type.OBJECT,
+                  properties: {
+                    email: { type: Type.STRING },
+                    phone: { type: Type.STRING },
+                    location: { type: Type.STRING },
+                    links: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                  },
+                  required: ['location'],
+                },
+                professionalSummary: { type: Type.STRING },
+                coreSkills: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                workExperience: {
+                  type: Type.ARRAY,
+                  items: {
                     type: Type.OBJECT,
                     properties: {
-                      email: { type: Type.STRING },
-                      phone: { type: Type.STRING },
+                      company: { type: Type.STRING },
+                      jobTitle: { type: Type.STRING },
+                      dates: { type: Type.STRING },
                       location: { type: Type.STRING },
-                      links: {
+                      bulletPoints: {
                         type: Type.ARRAY,
                         items: { type: Type.STRING },
                       },
                     },
-                    required: ['location'],
-                  },
-                  professionalSummary: { type: Type.STRING },
-                  coreSkills: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  workExperience: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        company: { type: Type.STRING },
-                        jobTitle: { type: Type.STRING },
-                        dates: { type: Type.STRING },
-                        location: { type: Type.STRING },
-                        bulletPoints: {
-                          type: Type.ARRAY,
-                          items: { type: Type.STRING },
-                        },
-                      },
-                      required: ['company', 'jobTitle', 'bulletPoints'],
-                    },
-                  },
-                  education: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        degree: { type: Type.STRING },
-                        institution: { type: Type.STRING },
-                        year: { type: Type.STRING },
-                      },
-                      required: ['degree'],
-                    },
-                  },
-                  certifications: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        name: { type: Type.STRING },
-                        issuer: { type: Type.STRING },
-                        year: { type: Type.STRING },
-                      },
-                      required: ['name'],
-                    },
-                  },
-                  transferableSkills: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        fromSkillOrExperience: { type: Type.STRING },
-                        toTargetSkill: { type: Type.STRING },
-                        explanation: { type: Type.STRING },
-                      },
-                      required: ['fromSkillOrExperience', 'toTargetSkill', 'explanation'],
-                    },
-                  },
-                  matchScore: { type: Type.NUMBER },
-                  alignmentHighlights: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
+                    required: ['company', 'jobTitle', 'bulletPoints'],
                   },
                 },
-                required: [
-                  'candidateName',
-                  'targetRole',
-                  'professionalSummary',
-                  'coreSkills',
-                  'workExperience',
-                  'transferableSkills',
-                  'matchScore',
-                  'alignmentHighlights',
-                ],
+                education: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      degree: { type: Type.STRING },
+                      institution: { type: Type.STRING },
+                      year: { type: Type.STRING },
+                    },
+                    required: ['degree'],
+                  },
+                },
+                certifications: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING },
+                      issuer: { type: Type.STRING },
+                      year: { type: Type.STRING },
+                    },
+                    required: ['name'],
+                  },
+                },
+                transferableSkills: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      fromSkillOrExperience: { type: Type.STRING },
+                      toTargetSkill: { type: Type.STRING },
+                      explanation: { type: Type.STRING },
+                    },
+                    required: ['fromSkillOrExperience', 'toTargetSkill', 'explanation'],
+                  },
+                },
+                matchScore: { type: Type.NUMBER },
+                alignmentHighlights: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
               },
+              required: [
+                'candidateName',
+                'targetRole',
+                'professionalSummary',
+                'coreSkills',
+                'workExperience',
+                'transferableSkills',
+                'matchScore',
+                'alignmentHighlights',
+              ],
             },
+          };
+
+          if (modelName === 'gemini-3.7-flash') {
+            config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+          }
+
+          modelResponse = await ai.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config,
           });
           break; // Success
         } catch (retryErr: any) {
           attempt++;
           if (isTransientError(retryErr) && attempt <= maxRetries) {
-            console.warn(`Transient API error on ${modelName} (attempt ${attempt}/${maxRetries}), backing off...`);
-            await sleep(800 * Math.pow(2, attempt));
+            await sleep(500 * Math.pow(2, attempt));
           } else {
             throw retryErr;
           }
@@ -400,11 +403,16 @@ Please analyze this background, reframe the transferable strengths for the "${ro
 
       if (modelResponse && modelResponse.text) {
         const text = cleanJsonString(modelResponse.text);
-        parsedData = JSON.parse(text);
-        break; // Successfully got and parsed JSON
+        try {
+          parsedData = JSON.parse(text);
+          if (parsedData && typeof parsedData === 'object') {
+            break; // Successfully got and parsed JSON
+          }
+        } catch (jsonErr) {
+          console.warn(`JSON parse error on response from ${modelName}, attempting next model:`, jsonErr);
+        }
       }
     } catch (modelErr: any) {
-      console.warn(`Model ${modelName} failed or unavailable:`, modelErr?.message || modelErr);
       lastError = modelErr;
     }
   }

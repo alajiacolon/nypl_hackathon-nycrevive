@@ -2,21 +2,20 @@ import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Header } from './components/Header';
 import { StepIndicator } from './components/StepIndicator';
-import { PresetBar } from './components/PresetBar';
 import { Step1Experience } from './components/Step1Experience';
 import { Step2Role } from './components/Step2Role';
 import { ResumePreview } from './components/ResumePreview';
 import { LoadingOverlay } from './components/LoadingOverlay';
 import { UpskillingPage } from './components/UpskillingPage';
+import { CareerQuizPage } from './components/CareerQuizPage';
 import { UserInputData, TailoredResumeResult, SamplePreset } from './types';
 import { SAMPLE_PRESETS } from './data/presets';
 import { Sparkles, HelpCircle, CheckCircle2, ShieldCheck, Rocket } from 'lucide-react';
 
 export default function App() {
-  const [activePage, setActivePage] = useState<'resume' | 'upskilling'>('resume');
+  const [activePage, setActivePage] = useState<'resume' | 'upskilling' | 'quiz'>('resume');
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [activePresetId, setActivePresetId] = useState<string | undefined>(undefined);
-  const [showPresetsBar, setShowPresetsBar] = useState<boolean>(true);
 
   // Form input data
   const [formData, setFormData] = useState<UserInputData>({
@@ -212,20 +211,6 @@ export default function App() {
           setActivePage(page);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onLoadPresetClick={() => {
-          if (activePage !== 'resume') {
-            setActivePage('resume');
-            setCurrentStep(1);
-            setShowPresetsBar(true);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else if (currentStep !== 1) {
-            setCurrentStep(1);
-            setShowPresetsBar(true);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else {
-            setShowPresetsBar((prev) => !prev);
-          }
-        }}
         onLogoClick={() => {
           setActivePage('resume');
           handleStepNavigation(1);
@@ -241,6 +226,20 @@ export default function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
+        ) : activePage === 'quiz' ? (
+          <CareerQuizPage
+            onSelectRoleAndTailor={(roleTitle: string) => {
+              setFormData((prev) => ({ ...prev, targetRole: roleTitle }));
+              setActivePage('resume');
+              setCurrentStep(1);
+              showToast(`Target role set to "${roleTitle}". Complete your experience to tailor your resume!`);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onGoToUpskilling={() => {
+              setActivePage('upskilling');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
         ) : (
           <>
             {/* Step Indicator */}
@@ -251,45 +250,6 @@ export default function App() {
               canNavigateToStep3={Boolean(generatedResume)}
             />
 
-            {/* Instant Demo Presets Bar (Only visible on Step 1: Enter Experience) */}
-            {showPresetsBar && currentStep === 1 && (
-              <PresetBar
-                onSelectPreset={handleSelectPreset}
-                activePresetId={activePresetId}
-              />
-            )}
-
-            {/* Global Error Banner if any */}
-            {errorMessage && (
-              <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-                <div className="flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0" />
-                  <div className="space-y-0.5">
-                    <strong className="font-bold">Attention Needed:</strong>
-                    <p className="text-red-700">{errorMessage}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                  {currentStep === 2 && (
-                    <button
-                      type="button"
-                      onClick={handleGenerateResume}
-                      className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white rounded-lg font-bold text-xs transition cursor-pointer"
-                    >
-                      Retry Generation
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setErrorMessage(null)}
-                    className="px-2.5 py-1.5 bg-white border border-red-200 hover:bg-red-100/50 text-red-700 rounded-lg text-xs font-semibold transition cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* STEP 1: Enter Experience */}
             {currentStep === 1 && (
               <Step1Experience
@@ -297,6 +257,8 @@ export default function App() {
                 onChange={handleInputChange}
                 onNext={handleStep1Next}
                 errorMessage={errorMessage}
+                onSelectPreset={handleSelectPreset}
+                activePresetId={activePresetId}
               />
             )}
 

@@ -1,12 +1,15 @@
-import React from 'react';
-import { Briefcase, Wrench, GraduationCap, User, ArrowRight, Info, AlertCircle } from 'lucide-react';
-import { UserInputData } from '../types';
+import React, { useState } from 'react';
+import { Briefcase, Wrench, GraduationCap, User, ArrowRight, Info, AlertCircle, Sparkles, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { UserInputData, SamplePreset } from '../types';
+import { SAMPLE_PRESETS } from '../data/presets';
 
 interface Step1ExperienceProps {
   data: UserInputData;
   onChange: (field: keyof UserInputData, value: string) => void;
   onNext: () => void;
   errorMessage?: string | null;
+  onSelectPreset?: (preset: SamplePreset) => void;
+  activePresetId?: string;
 }
 
 export const Step1Experience: React.FC<Step1ExperienceProps> = ({
@@ -14,7 +17,10 @@ export const Step1Experience: React.FC<Step1ExperienceProps> = ({
   onChange,
   onNext,
   errorMessage,
+  onSelectPreset,
+  activePresetId,
 }) => {
+  const [showDemos, setShowDemos] = useState<boolean>(true);
   const isWorkExperienceProvided = data.workExperience.trim().length >= 15;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -24,6 +30,79 @@ export const Step1Experience: React.FC<Step1ExperienceProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Sample Pivots Selector Directly in Form with Toggle */}
+      {onSelectPreset && (
+        <div className="bg-[#FFFDF9] border border-[#C75A14]/20 rounded-2xl p-4 sm:p-5 shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-[#C75A14] flex items-center justify-center text-white shadow-xs">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold text-[#C75A14] uppercase tracking-widest">
+                  Instant Demo Presets
+                </span>
+                <h3 className="text-sm font-bold text-stone-900 leading-tight">
+                  Try a Sample Career Pivot
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <p className="text-xs text-stone-600 hidden md:block">
+                Auto-fill sample work experience to test the tailor:
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowDemos((prev) => !prev)}
+                className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shrink-0 border border-stone-200"
+              >
+                {showDemos ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5 text-stone-500" />
+                    <span>Hide Demos</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5 text-[#C75A14]" />
+                    <span>Show Demos ({SAMPLE_PRESETS.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {showDemos && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3 mt-3 border-t border-stone-200/80 animate-in fade-in duration-200">
+              {SAMPLE_PRESETS.map((preset) => {
+                const isSelected = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onSelectPreset(preset)}
+                    className={`flex flex-col text-left p-3.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#FFF2E8] border-[#C75A14] shadow-sm ring-1 ring-[#C75A14]/40'
+                        : 'bg-stone-50/80 hover:bg-white border-stone-200 hover:border-[#C75A14]/40 hover:shadow-2xs text-stone-800'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold text-stone-900 mb-1.5">
+                      <span className="truncate">{preset.currentRole}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#C75A14] shrink-0 mx-1.5" />
+                      <span className="font-bold text-[#C75A14] truncate">{preset.targetRole}</span>
+                    </div>
+                    <p className="text-[11px] text-stone-600 line-clamp-2 leading-relaxed">
+                      {preset.tagline}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Intro Guidance Card */}
       <div className="bg-[#FFFDF9] text-stone-900 p-5 sm:p-6 rounded-2xl border border-[#C75A14]/20 shadow-md flex items-start gap-4">
         <div className="p-2.5 bg-[#FFF2E8] text-[#C75A14] rounded-xl shrink-0 mt-0.5 border border-[#F2B994]">

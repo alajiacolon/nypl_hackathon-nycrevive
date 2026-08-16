@@ -1,17 +1,15 @@
 import React from 'react';
-import { Rocket, Sparkles, ShieldCheck, ArrowRightLeft, FileText, GraduationCap } from 'lucide-react';
+import { Rocket, Sparkles, ShieldCheck, ArrowRightLeft, FileText, GraduationCap, Compass } from 'lucide-react';
 
 interface HeaderProps {
-  activePage: 'resume' | 'upskilling';
-  onNavigate: (page: 'resume' | 'upskilling') => void;
-  onLoadPresetClick?: () => void;
+  activePage: 'resume' | 'upskilling' | 'quiz';
+  onNavigate: (page: 'resume' | 'upskilling' | 'quiz') => void;
   onLogoClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   activePage,
   onNavigate,
-  onLoadPresetClick,
   onLogoClick,
 }) => {
   return (
@@ -75,15 +73,20 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <GraduationCap className="w-4 h-4" />
                 <span>Upskilling Options</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${
-                    activePage === 'upskilling'
-                      ? 'bg-[#A84708] text-amber-100'
-                      : 'bg-emerald-100 text-emerald-800'
-                  }`}
-                >
-                  Free
-                </span>
+              </button>
+
+              <button
+                type="button"
+                id="nav-career-quiz"
+                onClick={() => onNavigate('quiz')}
+                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activePage === 'quiz'
+                    ? 'bg-[#C75A14] text-white shadow-sm shadow-[#C75A14]/30'
+                    : 'text-stone-700 hover:text-stone-900 hover:bg-stone-200/60'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Career Quiz</span>
               </button>
             </nav>
 
@@ -91,17 +94,6 @@ export const Header: React.FC<HeaderProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-[#C75A14]" />
               <span>AI-Powered • Review Outputs</span>
             </div>
-
-            {activePage === 'resume' && onLoadPresetClick && (
-              <button
-                type="button"
-                onClick={onLoadPresetClick}
-                className="px-3.5 py-2 bg-stone-800 text-white rounded-xl text-xs font-bold tracking-wide hover:bg-stone-900 transition cursor-pointer flex items-center gap-1.5 shadow-sm"
-              >
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                <span>Sample Pivots</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -111,6 +103,8 @@ export const Header: React.FC<HeaderProps> = ({
             <strong className="text-[#C75A14] font-bold">"Turn the experience you have into the career you want."</strong>{' '}
             {activePage === 'resume'
               ? 'Translate your real past achievements into a high-impact, ATS-optimized resume.'
+              : activePage === 'quiz'
+              ? 'Uncover in-demand pivot paths matched to your work preferences and problem-solving instincts.'
               : 'Explore fully funded degrees, free IT bootcamps, and trade apprenticeships across NYC.'}
           </p>
           <div className="flex items-center gap-3 shrink-0 text-stone-500 text-[11px] font-medium hidden sm:flex">

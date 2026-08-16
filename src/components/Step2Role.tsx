@@ -343,7 +343,6 @@ export const Step2Role: React.FC<Step2RoleProps> = ({
             !selectedRole || isGenerating ? 'opacity-50 cursor-not-allowed shadow-none border-stone-300 text-stone-400 bg-stone-100' : ''
           }`}
         >
-          <Sparkles className="w-5 h-5 text-[#C75A14]" />
           <span>✨ Tailor My Resume</span>
         </button>
       </div>
