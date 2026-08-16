@@ -200,8 +200,22 @@ export async function processResumeTailoring(body: any): Promise<TailoredResumeR
   const candidateName = (name && name.trim()) || 'Candidate';
   const candidateContact = (contactInfo && contactInfo.trim()) || '';
 
+  let parsedData: any = null;
+
   if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY is not configured on the server. Please configure it in your Vercel Environment Variables.');
+    console.warn('GEMINI_API_KEY is not configured in environment. Using structured transferable fallback resume.');
+    parsedData = generateFallbackResume(
+      candidateName,
+      candidateContact,
+      workExperience,
+      skills || '',
+      education || '',
+      roleProfile
+    );
+    parsedData.alignmentHighlights.push(
+      'Generated via structured transferable mapping engine. (Tip: Set GEMINI_API_KEY in Vercel settings for full LLM generative synthesis).'
+    );
+    return parsedData;
   }
 
   const ai = getGemini();
@@ -259,7 +273,6 @@ Please analyze this background, reframe the transferable strengths for the "${ro
 
   const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
   let lastError: any = null;
-  let parsedData: any = null;
 
   for (const modelName of modelsToTry) {
     try {

@@ -1,7 +1,36 @@
 import { processResumeTailoring } from '../src/server/tailorResumeService';
 
+async function parseRequestBody(req: any): Promise<any> {
+  if (req.body) {
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        return req.body;
+      }
+    }
+    return req.body;
+  }
+
+  // Fallback for standard Node streams in serverless
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (chunk: any) => {
+      data += chunk;
+    });
+    req.on('end', () => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch {
+        resolve({});
+      }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
 export default async function handler(req: any, res: any) {
-  // CORS support
+  // Set CORS headers
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
@@ -19,13 +48,12 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    let body = req.body;
-    if (typeof body === 'string') {
-      try {
-        body = JSON.parse(body);
-      } catch (e) {
-        // keep as is
-      }
+    const body = await parseRequestBody(req);
+
+    if (!body || (!body.workExperience && !body.targetRole)) {
+      return res.status(400).json({
+        error: 'Missing required fields. Please provide your work experience and target role.',
+      });
     }
 
     const parsedData = await processResumeTailoring(body);
@@ -38,7 +66,7 @@ export default async function handler(req: any, res: any) {
   } catch (error: any) {
     console.error('Error in /api/tailor-resume handler:', error);
     return res.status(500).json({
-      error: error?.message || 'Failed to tailor resume. Please try again.',
+      error: error?.message || 'Failed to tailor resume. Please check your inputs and try again.',
     });
   }
 }
